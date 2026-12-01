@@ -231,7 +231,7 @@ function render(){
   if(view==="month")return renderMonth(app);
   if(view==="settings")return renderSettings(app);
   if(view==="fuel")return renderFuel(app);
-  if(view==="work")return renderWork(app);
+  if(view==="block")return renderBlock(app);
   renderDay(app);
 }
 var _render=render;render=function(){_render();lockUI()};
@@ -275,7 +275,7 @@ function renderDay(app){
     }
     h+='<button class="big" data-pvid="print" style="margin-bottom:8px">👁 معاينة قبل الطباعة</button><div class="two" style="margin-bottom:8px"><button class="big ok" id="print">🖨 طباعة</button><button class="big pri" id="pdf">📄 إرسال PDF</button></div>';
   h+='<div class="two" style="margin-bottom:8px"><button class="big" id="goM">📊 الملخص</button><button class="big" id="goF">⛽ المازوت</button></div>'+
-     '<button class="big" id="goWk" style="margin-bottom:8px;width:100%">📋 الحفر والصب</button>'+
+     '<button class="big" id="goWk" style="margin-bottom:8px;width:100%">📋 ربح البلوك</button>'+
      '<div class="two" style="margin-bottom:30px"><button id="goW">العمال</button><button id="goS">الإعدادات</button></div>';
   app.innerHTML=h;
 
@@ -290,7 +290,7 @@ function renderDay(app){
   var g2=document.getElementById("goW2");if(g2)g2.onclick=function(){view="workers";render()};
   document.getElementById("goW").onclick=function(){view="workers";render();scrollTo(0,0)};
   document.getElementById("goF").onclick=function(){view="fuel";render();scrollTo(0,0)};
-  document.getElementById("goWk").onclick=function(){view="work";render();scrollTo(0,0)};
+  document.getElementById("goWk").onclick=function(){view="block";render();scrollTo(0,0)};
   document.getElementById("goM").onclick=function(){view="month";render();scrollTo(0,0)};
   document.getElementById("goS").onclick=function(){view="settings";render();scrollTo(0,0)};
   var adB=document.getElementById("advDay");if(adB)adB.onclick=function(){advDayModal(curDate)};
@@ -639,51 +639,76 @@ function fuelDayPages(date){
   return[h];
 }
 function fuelDayPdf(date){pdfPages(function(){return fuelDayPages(date)},"fuel_"+date+".pdf","مازوت "+fmtDate(date))}
-/* ---------- drilling and pouring: meters drilled, concrete and mortar per day, typed by hand ----------
-   kept in S.days[date].work = {m: meters, c: concrete m3, o: mortar m3} */
-var wFrom=null,wTo=null;
-function workOf(d){var D=S.days[d];return D&&D.work?D.work:null}
-function workRows(from,to){if(from>to){var t=from;from=to;to=t}
-  return Object.keys(S.days).filter(function(d){var w=workOf(d);return d>=from&&d<=to&&w&&(num2(w.m)||num2(w.c)||num2(w.o))}).sort()}
-function workTot(ds){var t={m:0,c:0,o:0};ds.forEach(function(d){var w=workOf(d);t.m+=num2(w.m);t.c+=num2(w.c);t.o+=num2(w.o)});return t}
-function renderWork(app){
-  var today=isoDate(new Date()),w=workOf(curDate)||{};
-  if(!wFrom){wTo=today;wFrom=today.slice(0,8)+"01"}
-  var ds=workRows(wFrom,wTo),T=workTot(ds);
+/* ---------- block profit ----------
+   At the end of a block (e.g. J3) its meters drilled, mortar and price per meter are typed in
+   (kept in settings "bk_<block>", synced). The days of the block are the days whose block
+   (as on the daily sheet) is that block. From those days the app adds up the diesel (FIFO cost)
+   and the workers' wages, and works out: price of drilling - diesel - wages = profit.
+   Concrete and mortar are not priced. */
+var curBlk=null;
+function dayBusy(d){var D=S.days[d];if(!D)return false;
+  for(var k in D.recs){var r=D.recs[k];if(r.in||r.absent)return true}
+  for(var j in D.mrecs||{}){var m=D.mrecs[j];if(m.in||num2(m.diesel))return true}
+  for(var e in D.erecs||{})if(num2(D.erecs[e].diesel))return true;return false}
+function blockList(){var seen={},list=[];Object.keys(S.days).sort().forEach(function(d){if(!dayBusy(d))return;var b=String(blockFor(d)||"").trim();if(b&&!seen[b]){seen[b]=1;list.push(b)}});return list.reverse()}
+function blkData(b){return S.settings["bk_"+b]||{}}
+function blockCalc(b){
+  var days=Object.keys(S.days).filter(function(d){return dayBusy(d)&&String(blockFor(d)||"").trim()===b}).sort(),FF=fifoRun(),dm={},L=0,C=0,miss=0,pay={},nopay=false;
+  days.forEach(function(d){
+    for(var k in FF.by){var m=/^(\w):(\d+)@(.+)$/.exec(k);if(!m||m[3]!==d)continue;var c=FF.by[k],q=c.parts.reduce(function(a,x){return a+x[0]},0);
+      var nm=m[1]==="m"?((machineById(+m[2])||{}).name||"آلية محذوفة"):((eqById(+m[2])||{}).name||"معدّة محذوفة");
+      var x=dm[nm]||(dm[nm]={q:0,c:0});x.q+=q;x.c+=c.cost;L+=q;C+=c.cost;miss+=c.miss}
+    var recs=S.days[d].recs;for(var id in recs){var r=recs[id];if(r.absent||!r.in)continue;var wk=worked(r);if(wk==null)continue;wk=Math.round(wk);
+      var w=workerById(+id),wr=w&&wageOn(w,d);if(wr)pay[wr.cur]=(pay[wr.cur]||0)+wk/60*wr.rate;else if(wk)nopay=true}});
+  var bd=blkData(b),M=num2(bd.m),price=num2(bd.price),rev=M*price,wI=Math.round(pay.iqd||0);
+  return{days:days,from:days[0],to:days[days.length-1],dm:dm,L:L,C:C,miss:miss,pay:pay,nopay:nopay,M:M,O:num2(bd.o),price:price,rev:rev,profit:rev-C-wI,usd:pay.usd||0}}
+function renderBlock(app){
+  var bl=blockList();if(!curBlk||bl.indexOf(curBlk)<0)curBlk=bl[0]||null;
+  var h='<button id="back" style="margin-bottom:12px">→ رجوع</button><div class="box"><h2>📋 ربح البلوك</h2>';
+  if(!curBlk){app.innerHTML=h+'<p class="muted">ما في بلوكات لهلق. رقم البلوك بينكتب بشاشة الدوام اليومي.</p></div>';document.getElementById("back").onclick=function(){view="day";render()};return}
+  var R=blockCalc(curBlk),bd=blkData(curBlk),on=payOn();
   function inp(id,v,lab){return'<div class="row"><label>'+lab+'</label><input type="number" inputmode="decimal" step="any" id="'+id+'" value="'+esc(v==null?"":v)+'"></div>'}
-  var h='<button id="back" style="margin-bottom:12px">→ رجوع</button>'+
-    '<div class="box"><h2>📋 الحفر والصب</h2><div class="navd"><button id="prev">→</button><input type="date" id="dPick" value="'+curDate+'"><button id="next">←</button></div>'+
-    '<div class="tm" style="font-size:15px;margin:8px 0"><b>'+dayName(curDate)+'</b> '+fmtDate(curDate)+(curDate===today?' (اليوم)':'')+'</div>'+
-    inp("wMt",w.m,"أمتار الحفر (m)")+inp("wCo",w.c,"كمية الكونكريت (m3)")+inp("wMo",w.o,"كمية المورتر (m3)")+
-    '<p class="hint">بينحفظ لحاله لما تطلع من الخانة.</p></div>'+
-    '<div class="box"><h2>المجموع للفترة</h2><div class="row"><label>من تاريخ</label><input type="date" id="wFrom" value="'+wFrom+'"></div>'+
-    '<div class="row"><label>إلى تاريخ</label><input type="date" id="wTo" value="'+wTo+'"></div>'+
-    '<div class="stat"><div><b>'+lit(T.m)+'</b><span>متر حفر</span></div><div><b>'+lit(T.c)+'</b><span>كونكريت m3</span></div><div><b>'+lit(T.o)+'</b><span>مورتر m3</span></div></div>'+
-    '<p class="hint">'+ds.length+' يوم فيه شغل</p>'+
-    '<button class="big" data-pvid="wPrint" style="margin:8px 0">👁 معاينة قبل الطباعة</button><div class="two"><button class="big ok" id="wPrint">🖨 طباعة</button><button class="big pri" id="wPdf">📄 إرسال PDF</button></div></div>';
+  h+='<div class="row"><label>البلوك</label><select id="bkSel">'+bl.map(function(b){return'<option'+(b===curBlk?' selected':'')+'>'+esc(b)+'</option>'}).join("")+'</select></div>'+
+    '<p class="hint">'+R.days.length+' يوم شغل · من '+fmtDate(R.from)+' لـ '+fmtDate(R.to)+'</p></div>'+
+    '<div class="box"><h2>أرقام البلوك</h2>'+inp("bkM",bd.m,"أمتار الحفر (m)")+inp("bkO",bd.o,"كمية المورتر (m3)")+inp("bkP",bd.price,"سعر متر الحفر (دينار)")+
+    '<p class="hint">بتنحفظ لحالها لما تطلع من الخانة.</p></div>'+
+    '<div class="box"><h2>المازوت</h2>'+Object.keys(R.dm).map(function(n){return'<div class="wk"><div class="nm"><b>'+esc(n)+'</b></div><b>'+lit(Math.round(R.dm[n].q*100)/100)+' لتر'+(on?'<br><small class="muted">'+iqd(R.dm[n].c)+' د.ع</small>':'')+'</b></div>'}).join("")+
+    '<div class="wk"><div class="nm"><b>المجموع</b></div><b>'+lit(Math.round(R.L*100)/100)+' لتر'+(R.M?'<br><small class="muted">'+lit(Math.round(R.L/R.M*100)/100)+' لتر/متر</small>':'')+'</b></div></div>';
+  if(!on)h+='<div class="box"><button class="big" id="payOn">💰 إظهار الحساب والربح 🔒</button></div>';
+  else h+='<div class="box" style="border:2px solid #f0b429"><h2>الحساب</h2>'+
+    '<div class="wk"><div class="nm"><b>سعر الحفر</b><span>'+lit(R.M)+' متر × '+lit(R.price)+'</span></div><b>'+iqd(R.rev)+' د.ع</b></div>'+
+    '<div class="wk"><div class="nm"><b>− المازوت</b><span>'+lit(Math.round(R.L*100)/100)+' لتر</span></div><b>'+iqd(R.C)+(R.miss?'*':'')+' د.ع</b></div>'+
+    '<div class="wk"><div class="nm"><b>− معاشات العمال</b>'+(R.nopay?'<span style="color:#d64545">في ساعات بدون أجر</span>':'')+'</div><b>'+iqd(R.pay.iqd||0)+' د.ع'+(R.usd?'<br>'+money(R.usd,"usd"):'')+'</b></div>'+
+    '<div class="wk" style="background:'+(R.profit<0?'#fde2e2':'#e3f6ea')+';border-radius:8px"><div class="nm"><b style="font-size:18px">الربح</b>'+(R.M?'<span>'+iqd(R.profit/R.M)+' د.ع للمتر</span>':'')+'</div><b style="font-size:20px;color:'+(R.profit<0?'#c62828':'#1f6f4a')+'">'+iqd(R.profit)+' د.ع'+(R.usd?'<br><small>− '+money(R.usd,"usd")+'</small>':'')+'</b></div>'+
+    (R.miss?'<p class="hint">* فيها '+lit(R.miss)+' لتر من حمولات بدون سعر.</p>':'')+(R.usd?'<p class="hint">في معاشات بالدولار، ما انطرحت من الربح بالدينار. منكتبها تحت الربح لحالها.</p>':'')+
+    (!R.price||!R.M?'<p class="hint" style="color:#d64545">اكتب الأمتار وسعر المتر حتى يطلع الربح صح.</p>':'')+
+    '<button class="big" data-pvid="bkPrint" style="margin:8px 0">👁 معاينة قبل الطباعة</button><div class="two"><button class="big ok" id="bkPrint">🖨 طباعة</button><button class="big pri" id="bkPdf">📄 إرسال PDF</button></div></div>';
   app.innerHTML=h;
-  function setDate(d){curDate=d;render()}
   document.getElementById("back").onclick=function(){view="day";render()};
-  document.getElementById("prev").onclick=function(){var d=parseIso(curDate);d.setDate(d.getDate()-1);setDate(isoDate(d))};
-  document.getElementById("next").onclick=function(){var d=parseIso(curDate);d.setDate(d.getDate()+1);setDate(isoDate(d))};
-  document.getElementById("dPick").onchange=function(e){if(e.target.value)setDate(e.target.value)};
-  [["wMt","m"],["wCo","c"],["wMo","o"]].forEach(function(f){document.getElementById(f[0]).onchange=function(e){
-    var v=e.target.value.trim(),D=dayRec(curDate,true),x=D.work||{};
-    if(v==="")delete x[f[1]];else x[f[1]]=num2(v);
-    if(Object.keys(x).length)D.work=x;else delete D.work;save();render()}});
-  document.getElementById("wFrom").onchange=function(e){if(e.target.value){wFrom=e.target.value;render()}};
-  document.getElementById("wTo").onchange=function(e){if(e.target.value){wTo=e.target.value;render()}};
-  document.getElementById("wPrint").onclick=function(){printPages(workPages(wFrom,wTo),"work_"+wFrom+"_"+wTo,function(){workPdf(wFrom,wTo)})};
-  document.getElementById("wPdf").onclick=function(){workPdf(wFrom,wTo)};
+  document.getElementById("bkSel").onchange=function(e){curBlk=e.target.value;render()};
+  [["bkM","m"],["bkO","o"],["bkP","price"]].forEach(function(f){document.getElementById(f[0]).onchange=function(e){
+    var v=e.target.value.trim(),x=Object.assign({},blkData(curBlk));if(v==="")delete x[f[1]];else x[f[1]]=num2(v);
+    if(Object.keys(x).length)S.settings["bk_"+curBlk]=x;else delete S.settings["bk_"+curBlk];save();render()}});
+  var po=document.getElementById("payOn");if(po)po.onclick=function(){requireAdmin(function(){setUnl("pay",Date.now()+UNLOCK_MS);render()})};
+  var bp=document.getElementById("bkPrint");if(bp){bp.onclick=function(){printPages(blockPages(curBlk),"block_"+curBlk,function(){blockPdf(curBlk)})};document.getElementById("bkPdf").onclick=function(){blockPdf(curBlk)}}
 }
-function workPages(from,to){if(from>to){var t=from;from=to;to=t}
-  var ds=workRows(from,to),T=workTot(ds);
-  var rows=ds.map(function(d){var w=workOf(d);return function(n){return'<td>'+n+'</td><td>'+dayName(d)+'</td><td>'+fmtDate(d)+'</td><td><b>'+(num2(w.m)?lit(num2(w.m)):'')+'</b></td><td><b>'+(num2(w.c)?lit(num2(w.c)):'')+'</b></td><td><b>'+(num2(w.o)?lit(num2(w.o)):'')+'</b></td>'}});
-  var head=headTable("الحفر والصب","Drilling and Pouring",'من '+fmtDate(from)+' &nbsp; إلى '+fmtDate(to),["Period","الفترة"]);
-  var cols='<th style="width:7%">العدد</th><th style="width:14%">اليوم</th><th style="width:17%">التاريخ</th><th>أمتار الحفر (m)</th><th>الكونكريت (m3)</th><th>المورتر (m3)</th>';
-  var total='<tr style="height:'+ROW_H+'px;font-weight:700;background:#dde8f6"><td colspan="3">المجموع ('+ds.length+' يوم)</td><td>'+lit(T.m)+'</td><td>'+lit(T.c)+'</td><td>'+lit(T.o)+'</td></tr>';
-  return paginate(rows,head,cols,total)}
-function workPdf(from,to){pdfPages(function(){return workPages(from,to)},"work_"+from+"_"+to+".pdf","الحفر والصب")}
+function blockPages(b){var R=blockCalc(b);
+  function row(ar,en,v){return'<tr style="height:42px"><td style="font-size:13px;font-weight:700;width:30%" class="blue">'+en+'</td><td style="font-size:18px;font-weight:700">'+v+'</td><td style="font-size:14px;font-weight:700;width:30%" class="blue" dir="rtl">'+ar+'</td></tr>'}
+  var dsl=Object.keys(R.dm).map(function(n){return esc(n)+': '+lit(Math.round(R.dm[n].q*100)/100)+' لتر ('+iqd(R.dm[n].c)+')'}).join(' ، ');
+  var h='<div class="sheet page" style="width:'+PAGE_W+'px"><table dir="ltr">'+
+   '<tr><td class="logo" style="height:46px;width:30%">SATCON</td><td class="ttl" dir="rtl">'+esc(S.settings.project)+'</td><td style="width:30%"><b>Block Profit</b><br><span dir="rtl">ربح البلوك</span></td></tr>'+
+   '</table><table dir="ltr" style="margin-top:8px">'+
+   row("البلوك","Block",esc(b))+
+   row("الفترة","Period",fmtDate(R.from)+' - '+fmtDate(R.to)+' ('+R.days.length+' يوم)')+
+   row("أمتار الحفر","Meters drilled",lit(R.M)+' m')+
+   row("كمية المورتر","Mortar",lit(R.O)+' m3')+
+   row("سعر الحفر","Drilling price",lit(R.M)+' × '+lit(R.price)+' = '+iqd(R.rev))+
+   row("المازوت","Diesel",lit(Math.round(R.L*100)/100)+' لتر = '+iqd(R.C)+(R.miss?'*':''))+
+   row("معاشات العمال","Wages",iqd(R.pay.iqd||0)+(R.usd?' + '+money(R.usd,"usd"):''))+
+   row("الربح","Profit",'<span style="color:'+(R.profit<0?'#c00':'#060')+'">'+iqd(R.profit)+' د.ع</span>'+(R.usd?' − '+money(R.usd,"usd"):''))+
+   '</table><p style="font-size:12px;margin:6px 0 0" dir="rtl">تفصيل المازوت: '+dsl+(R.miss?' · * فيها '+lit(R.miss)+' لتر من حمولات بدون سعر':'')+'</p></div>';
+  return[h]}
+function blockPdf(b){pdfPages(function(){return blockPages(b)},"block_"+b+".pdf","ربح البلوك "+b)}
 function fuelPdf(from,to){pdfPages(function(){return fuelPages(from,to)},"fuel_"+from+"_"+to+".pdf","تقرير المازوت")}
 
 /* ---------- admin password (guards deleting old records) ---------- */
@@ -1206,7 +1231,7 @@ startSync();
    Unlocking with the admin password opens it on THIS device only, for 10 minutes.
    The machines list is always closed unless unlocked the same way. */
 var UKEY="satcon_attend_unlk"+SLOT,UNLOCK_MS=60*60000;
-var DAY_SEL="#dBlock,#allIn,#advDay,[data-in],[data-out],[data-abs],[data-note],[data-min],[data-mout],[data-msig],[data-mnote],[data-mdrv],[data-mdsl],#fQ,#fP,#fS,#fR,#fAdd,[data-insig],[data-fdel],[data-fprice],[data-eq],[data-eqsig],#wMt,#wCo,#wMo";
+var DAY_SEL="#dBlock,#allIn,#advDay,[data-in],[data-out],[data-abs],[data-note],[data-min],[data-mout],[data-msig],[data-mnote],[data-mdrv],[data-mdsl],#fQ,#fP,#fS,#fR,#fAdd,[data-insig],[data-fdel],[data-fprice],[data-eq],[data-eqsig]";
 /* lists (workers, machines, fuel equipment, opening balance): always closed for supervisors */
 var MACH_SEL="[data-med],[data-mact],[data-mdel],#mNew,#mNewD,#mAdd,#wN,#wJ,#wAdd,[data-ed],[data-act],[data-del],[data-eqed],[data-eqact],[data-eqdel],#eqNew,#eqAdd,#fOpen,#fOpenP";
 function unl(){var u={};try{u=JSON.parse(localStorage.getItem(UKEY))||{}}catch(e){}var n=Date.now(),k;for(k in u)if(u[k]<=n)delete u[k];return u}
