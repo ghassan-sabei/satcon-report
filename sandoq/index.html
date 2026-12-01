@@ -59,6 +59,7 @@ button:active{transform:scale(.97)}
 .tx .am.out{color:#d64545}
 .tx .ic.adv{background:#ffe9c7;color:#b26a00}
 .tx .am.adv{color:#b26a00}
+.seg button.on.all{background:#e6e8ee;color:#222;border-color:#6b7280}
 .seg button.on.adv{background:#ffe9c7;color:#7a4b00;border-color:#e08a00}
 .bseg{display:flex;flex-wrap:wrap;gap:6px;flex:1}.bseg button{padding:10px 14px;background:#eef1f6;border:2px solid transparent;font-weight:600;min-width:52px}.bseg button.on{background:#e6dcfb;color:#4b2a8a;border-color:#7a4fd6}
 .adv-btn{background:#e08a00;color:#fff}
@@ -222,6 +223,7 @@ var STR={
 "This month":["This month","هذا الشهر"],
 "Last month":["Last month","الشهر الماضي"],
 "All":["All","الكل"],
+"Everything":["Everything","الجميع"],
 "From {a} to {b}":["From {a} to {b}","من {a} إلى {b}"],
 "the start":["the start","البداية"],
 "today":["today","اليوم"],
@@ -677,31 +679,36 @@ function formView(tx,newType){
 }
 
 /* ---------- log with filters ---------- */
-var LF={from:"",to:"",cur:"",q:"",bld:""};
+var LF={from:"",to:"",cur:"",q:"",bld:"",all:true};
+function logBar(){return'<div class="seg" style="margin-bottom:10px;grid-template-columns:1fr 1fr 1fr 1fr"><button id="ltAll" class="all'+(LF.all?" on":"")+'">'+t("Everything")+'</button><button id="ltOut" class="out'+(!LF.all&&TAB==="out"?" on":"")+'">'+t("− Expenses")+'</button><button id="ltIn" class="in'+(!LF.all&&TAB==="in"?" on":"")+'">'+t("+ Income")+'</button><button id="ltAdv" class="adv'+(!LF.all&&TAB==="adv"?" on":"")+'">'+t("Advances")+'</button></div>'}
 var WHAT={in:"income",out:"expenses",adv:"advances"};
 function logView(){
-  app.innerHTML='<div class="box"><h2>'+t("Records")+'</h2>'+tabBar("lt")+
+  var one=!LF.all;
+  app.innerHTML='<div class="box"><h2>'+t("Records")+'</h2>'+logBar()+
     '<div class="row"><input type="text" id="lQ" dir="auto" placeholder="'+t("Search: receipt, invoice, description, worker")+'" value="'+esc(LF.q)+'"></div>'+
     '<div class="two" style="margin-bottom:8px"><input type="date" id="lF" value="'+LF.from+'"><input type="date" id="lT" value="'+LF.to+'"></div>'+
-    '<div class="'+(TAB==="out"?'two':'')+'"><select id="lC" style="width:100%"><option value="">'+t("All currencies")+'</option><option value="IQD">IQD</option><option value="USD">USD</option></select>'+
-    (TAB==="out"?'<select id="lB" style="width:100%"><option value="">'+t("All buildings")+'</option>'+bldList().concat([GEN]).map(function(b){return'<option value="'+esc(b)+'"'+(b===LF.bld?' selected':'')+'>'+esc(bldLabel(b))+'</option>'}).join("")+'</select>':'')+'</div>'+
+    '<div class="'+(one&&TAB==="out"?'two':'')+'"><select id="lC" style="width:100%"><option value="">'+t("All currencies")+'</option><option value="IQD">IQD</option><option value="USD">USD</option></select>'+
+    (one&&TAB==="out"?'<select id="lB" style="width:100%"><option value="">'+t("All buildings")+'</option>'+bldList().concat([GEN]).map(function(b){return'<option value="'+esc(b)+'"'+(b===LF.bld?' selected':'')+'>'+esc(bldLabel(b))+'</option>'}).join("")+'</select>':'')+'</div>'+
     '<div id="lSum"></div></div><div class="box" id="lList"></div><button class="big" id="lBack">'+t("Back")+'</button>';
   document.getElementById("lC").value=LF.cur;
-  bindTabs("lt",logView);
+  document.getElementById("ltAll").onclick=function(){LF.all=true;logView()};
+  [["Out","out"],["In","in"],["Adv","adv"]].forEach(function(x){document.getElementById("lt"+x[0]).onclick=function(){LF.all=false;TAB=x[1];logView()}});
   function upd(){
     LF.q=document.getElementById("lQ").value;LF.from=document.getElementById("lF").value;LF.to=document.getElementById("lT").value;
     LF.cur=document.getElementById("lC").value;var lb=document.getElementById("lB");LF.bld=lb?lb.value:"";
     var q=normDigits(LF.q).trim().toLowerCase();
     var list=sorted().reverse().filter(function(tx){
-      if(tx.type!==TAB)return false;
+      if(one&&tx.type!==TAB)return false;
       if(LF.from&&tx.date<LF.from)return false;if(LF.to&&tx.date>LF.to)return false;
       if(LF.cur&&tx.cur!==LF.cur)return false;
-      if(TAB==="out"&&LF.bld&&(tx.bld||GEN)!==LF.bld)return false;
+      if(one&&TAB==="out"&&LF.bld&&(tx.bld||GEN)!==LF.bld)return false;
       if(q&&(normRcpt(tx.rcpt)+" "+(tx.inv||"")+" "+(tx.desc||"")+" "+(tx.worker||"")+" "+(tx.bld||"")).toLowerCase().indexOf(q)<0)return false;
       return true});
-    var tot=curTotals(list);
-    document.getElementById("lSum").innerHTML='<div class="sum">'+["IQD","USD"].map(function(c){
-      return'<div>'+t("Total {what} ({c})",{what:t(WHAT[TAB]),c:CUR[c].n})+': <b>'+fmtAmt(tot[c],c)+'</b></div>'}).join("")+'</div>'+
+    var kinds=one?[TAB]:["in","out","adv"];
+    document.getElementById("lSum").innerHTML='<div class="sum">'+kinds.map(function(k){
+      var tot=curTotals(list.filter(function(x){return x.type===k}));
+      return["IQD","USD"].map(function(c){
+        return'<div>'+t("Total {what} ({c})",{what:t(WHAT[k]),c:CUR[c].n})+': <b>'+fmtAmt(tot[c],c)+'</b></div>'}).join("")}).join("")+'</div>'+
       '<p class="hint">'+cnt(list.length,"{n} transaction","{n} transactions")+'</p>';
     var L=document.getElementById("lList");
     L.innerHTML=list.length?list.slice(0,300).map(txRow).join("")+(list.length>300?'<p class="muted">'+t("Showing the first 300. Narrow the search.")+'</p>':''):'<p class="muted">'+t("No results.")+'</p>';
