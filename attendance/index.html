@@ -231,6 +231,7 @@ function render(){
   if(view==="month")return renderMonth(app);
   if(view==="settings")return renderSettings(app);
   if(view==="fuel")return renderFuel(app);
+  if(view==="work")return renderWork(app);
   renderDay(app);
 }
 var _render=render;render=function(){_render();lockUI()};
@@ -274,6 +275,7 @@ function renderDay(app){
     }
     h+='<button class="big" data-pvid="print" style="margin-bottom:8px">👁 معاينة قبل الطباعة</button><div class="two" style="margin-bottom:8px"><button class="big ok" id="print">🖨 طباعة</button><button class="big pri" id="pdf">📄 إرسال PDF</button></div>';
   h+='<div class="two" style="margin-bottom:8px"><button class="big" id="goM">📊 الملخص</button><button class="big" id="goF">⛽ المازوت</button></div>'+
+     '<button class="big" id="goWk" style="margin-bottom:8px;width:100%">📋 الحفر والصب</button>'+
      '<div class="two" style="margin-bottom:30px"><button id="goW">العمال</button><button id="goS">الإعدادات</button></div>';
   app.innerHTML=h;
 
@@ -288,6 +290,7 @@ function renderDay(app){
   var g2=document.getElementById("goW2");if(g2)g2.onclick=function(){view="workers";render()};
   document.getElementById("goW").onclick=function(){view="workers";render();scrollTo(0,0)};
   document.getElementById("goF").onclick=function(){view="fuel";render();scrollTo(0,0)};
+  document.getElementById("goWk").onclick=function(){view="work";render();scrollTo(0,0)};
   document.getElementById("goM").onclick=function(){view="month";render();scrollTo(0,0)};
   document.getElementById("goS").onclick=function(){view="settings";render();scrollTo(0,0)};
   var adB=document.getElementById("advDay");if(adB)adB.onclick=function(){advDayModal(curDate)};
@@ -636,6 +639,51 @@ function fuelDayPages(date){
   return[h];
 }
 function fuelDayPdf(date){pdfPages(function(){return fuelDayPages(date)},"fuel_"+date+".pdf","مازوت "+fmtDate(date))}
+/* ---------- drilling and pouring: meters drilled, concrete and mortar per day, typed by hand ----------
+   kept in S.days[date].work = {m: meters, c: concrete m3, o: mortar m3} */
+var wFrom=null,wTo=null;
+function workOf(d){var D=S.days[d];return D&&D.work?D.work:null}
+function workRows(from,to){if(from>to){var t=from;from=to;to=t}
+  return Object.keys(S.days).filter(function(d){var w=workOf(d);return d>=from&&d<=to&&w&&(num2(w.m)||num2(w.c)||num2(w.o))}).sort()}
+function workTot(ds){var t={m:0,c:0,o:0};ds.forEach(function(d){var w=workOf(d);t.m+=num2(w.m);t.c+=num2(w.c);t.o+=num2(w.o)});return t}
+function renderWork(app){
+  var today=isoDate(new Date()),w=workOf(curDate)||{};
+  if(!wFrom){wTo=today;wFrom=today.slice(0,8)+"01"}
+  var ds=workRows(wFrom,wTo),T=workTot(ds);
+  function inp(id,v,lab){return'<div class="row"><label>'+lab+'</label><input type="number" inputmode="decimal" step="any" id="'+id+'" value="'+esc(v==null?"":v)+'"></div>'}
+  var h='<button id="back" style="margin-bottom:12px">→ رجوع</button>'+
+    '<div class="box"><h2>📋 الحفر والصب</h2><div class="navd"><button id="prev">→</button><input type="date" id="dPick" value="'+curDate+'"><button id="next">←</button></div>'+
+    '<div class="tm" style="font-size:15px;margin:8px 0"><b>'+dayName(curDate)+'</b> '+fmtDate(curDate)+(curDate===today?' (اليوم)':'')+'</div>'+
+    inp("wMt",w.m,"أمتار الحفر (m)")+inp("wCo",w.c,"كمية الكونكريت (m3)")+inp("wMo",w.o,"كمية المورتر (m3)")+
+    '<p class="hint">بينحفظ لحاله لما تطلع من الخانة.</p></div>'+
+    '<div class="box"><h2>المجموع للفترة</h2><div class="row"><label>من تاريخ</label><input type="date" id="wFrom" value="'+wFrom+'"></div>'+
+    '<div class="row"><label>إلى تاريخ</label><input type="date" id="wTo" value="'+wTo+'"></div>'+
+    '<div class="stat"><div><b>'+lit(T.m)+'</b><span>متر حفر</span></div><div><b>'+lit(T.c)+'</b><span>كونكريت m3</span></div><div><b>'+lit(T.o)+'</b><span>مورتر m3</span></div></div>'+
+    '<p class="hint">'+ds.length+' يوم فيه شغل</p>'+
+    '<button class="big" data-pvid="wPrint" style="margin:8px 0">👁 معاينة قبل الطباعة</button><div class="two"><button class="big ok" id="wPrint">🖨 طباعة</button><button class="big pri" id="wPdf">📄 إرسال PDF</button></div></div>';
+  app.innerHTML=h;
+  function setDate(d){curDate=d;render()}
+  document.getElementById("back").onclick=function(){view="day";render()};
+  document.getElementById("prev").onclick=function(){var d=parseIso(curDate);d.setDate(d.getDate()-1);setDate(isoDate(d))};
+  document.getElementById("next").onclick=function(){var d=parseIso(curDate);d.setDate(d.getDate()+1);setDate(isoDate(d))};
+  document.getElementById("dPick").onchange=function(e){if(e.target.value)setDate(e.target.value)};
+  [["wMt","m"],["wCo","c"],["wMo","o"]].forEach(function(f){document.getElementById(f[0]).onchange=function(e){
+    var v=e.target.value.trim(),D=dayRec(curDate,true),x=D.work||{};
+    if(v==="")delete x[f[1]];else x[f[1]]=num2(v);
+    if(Object.keys(x).length)D.work=x;else delete D.work;save();render()}});
+  document.getElementById("wFrom").onchange=function(e){if(e.target.value){wFrom=e.target.value;render()}};
+  document.getElementById("wTo").onchange=function(e){if(e.target.value){wTo=e.target.value;render()}};
+  document.getElementById("wPrint").onclick=function(){printPages(workPages(wFrom,wTo),"work_"+wFrom+"_"+wTo,function(){workPdf(wFrom,wTo)})};
+  document.getElementById("wPdf").onclick=function(){workPdf(wFrom,wTo)};
+}
+function workPages(from,to){if(from>to){var t=from;from=to;to=t}
+  var ds=workRows(from,to),T=workTot(ds);
+  var rows=ds.map(function(d){var w=workOf(d);return function(n){return'<td>'+n+'</td><td>'+dayName(d)+'</td><td>'+fmtDate(d)+'</td><td><b>'+(num2(w.m)?lit(num2(w.m)):'')+'</b></td><td><b>'+(num2(w.c)?lit(num2(w.c)):'')+'</b></td><td><b>'+(num2(w.o)?lit(num2(w.o)):'')+'</b></td>'}});
+  var head=headTable("الحفر والصب","Drilling and Pouring",'من '+fmtDate(from)+' &nbsp; إلى '+fmtDate(to),["Period","الفترة"]);
+  var cols='<th style="width:7%">العدد</th><th style="width:14%">اليوم</th><th style="width:17%">التاريخ</th><th>أمتار الحفر (m)</th><th>الكونكريت (m3)</th><th>المورتر (m3)</th>';
+  var total='<tr style="height:'+ROW_H+'px;font-weight:700;background:#dde8f6"><td colspan="3">المجموع ('+ds.length+' يوم)</td><td>'+lit(T.m)+'</td><td>'+lit(T.c)+'</td><td>'+lit(T.o)+'</td></tr>';
+  return paginate(rows,head,cols,total)}
+function workPdf(from,to){pdfPages(function(){return workPages(from,to)},"work_"+from+"_"+to+".pdf","الحفر والصب")}
 function fuelPdf(from,to){pdfPages(function(){return fuelPages(from,to)},"fuel_"+from+"_"+to+".pdf","تقرير المازوت")}
 
 /* ---------- admin password (guards deleting old records) ---------- */
@@ -1041,13 +1089,14 @@ function flat(s){var o={},k,d,D;
   s.fuel.ins.forEach(function(x){o["i~"+x.id]=JSON.stringify(x)});
   for(d in s.days){D=s.days[d];
     if(D.block!=null)o["d~"+d+"~b"]=JSON.stringify(D.block);
+    if(D.work)o["d~"+d+"~w"]=JSON.stringify(D.work);
     [["recs","r"],["mrecs","m"],["erecs","e"]].forEach(function(f){var R=D[f[0]];if(R)for(k in R)o["d~"+d+"~"+f[1]+"~"+k]=JSON.stringify(R[k])})}
   return o}
 function unflat(o){var s={settings:{},workers:[],machines:[],days:{},fuel:{opening:0,ins:[],equip:[]}},A={w:s.workers,m:s.machines,q:s.fuel.equip,i:s.fuel.ins},F={r:"recs",m:"mrecs",e:"erecs"};
   for(var k in o){var p=k.split("~"),v;try{v=JSON.parse(o[k])}catch(e){continue}
     if(p[0]==="c")s.settings[p[1]]=v;else if(p[0]==="f")s.fuel[p[1]]=v;else if(A[p[0]])A[p[0]].push(v);
     else if(p[0]==="d"&&p.length>2){var D=s.days[p[1]]||(s.days[p[1]]={recs:{}});
-      if(p[2]==="b")D.block=v;else if(F[p[2]]&&p.length>3)(D[F[p[2]]]||(D[F[p[2]]]={}))[p[3]]=v}}
+      if(p[2]==="b")D.block=v;else if(p[2]==="w")D.work=v;else if(F[p[2]]&&p.length>3)(D[F[p[2]]]||(D[F[p[2]]]={}))[p[3]]=v}}
   for(var a in A)A[a].sort(function(x,y){return x.id-y.id});
   if(s.settings.project==null)s.settings.project="";
   return s}
@@ -1157,7 +1206,7 @@ startSync();
    Unlocking with the admin password opens it on THIS device only, for 10 minutes.
    The machines list is always closed unless unlocked the same way. */
 var UKEY="satcon_attend_unlk"+SLOT,UNLOCK_MS=60*60000;
-var DAY_SEL="#dBlock,#allIn,#advDay,[data-in],[data-out],[data-abs],[data-note],[data-min],[data-mout],[data-msig],[data-mnote],[data-mdrv],[data-mdsl],#fQ,#fP,#fS,#fR,#fAdd,[data-insig],[data-fdel],[data-fprice],[data-eq],[data-eqsig]";
+var DAY_SEL="#dBlock,#allIn,#advDay,[data-in],[data-out],[data-abs],[data-note],[data-min],[data-mout],[data-msig],[data-mnote],[data-mdrv],[data-mdsl],#fQ,#fP,#fS,#fR,#fAdd,[data-insig],[data-fdel],[data-fprice],[data-eq],[data-eqsig],#wMt,#wCo,#wMo";
 /* lists (workers, machines, fuel equipment, opening balance): always closed for supervisors */
 var MACH_SEL="[data-med],[data-mact],[data-mdel],#mNew,#mNewD,#mAdd,#wN,#wJ,#wAdd,[data-ed],[data-act],[data-del],[data-eqed],[data-eqact],[data-eqdel],#eqNew,#eqAdd,#fOpen,#fOpenP";
 function unl(){var u={};try{u=JSON.parse(localStorage.getItem(UKEY))||{}}catch(e){}var n=Date.now(),k;for(k in u)if(u[k]<=n)delete u[k];return u}
