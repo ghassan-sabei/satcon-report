@@ -65,7 +65,7 @@ function launch(a){
   if(phone){
     var ok=false;try{ok=window.AndroidBridge.openApp(a.pkg)}catch(e){}
     if(ok)return;
-    if(a.url){window.location.href=a.url;return}  // the phone wrapper hands this to the browser
+    if(a.url){window.location.href=a.url;return}  // not installed: open the web version inside the portal (back button returns here)
     toast('البرنامج مو منصّب على هذا الجوال');return;
   }
   if(a.url)window.open(a.url,'_blank','noopener');

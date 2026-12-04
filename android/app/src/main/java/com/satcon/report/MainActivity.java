@@ -90,6 +90,8 @@ public class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 if (HOST.equals(u.getHost())) return false;
+                // the management portal shows our web apps inside itself (for apps not installed on this phone)
+                if ("com.satcon.portal".equals(BuildConfig.APPLICATION_ID) && "ghassan-sabei.github.io".equals(u.getHost())) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
                 return true;
             }
