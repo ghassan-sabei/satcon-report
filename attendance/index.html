@@ -275,7 +275,6 @@ function renderDay(app){
     }
     h+='<button class="big" data-pvid="print" style="margin-bottom:8px">👁 معاينة قبل الطباعة</button><div class="two" style="margin-bottom:8px"><button class="big ok" id="print">🖨 طباعة</button><button class="big pri" id="pdf">📄 إرسال PDF</button></div>';
   h+='<div class="two" style="margin-bottom:8px"><button class="big" id="goM">📊 الملخص</button><button class="big" id="goF">⛽ المازوت</button></div>'+
-     '<button class="big" id="goWk" style="margin-bottom:8px;width:100%">📋 ربح البلوك</button>'+
      '<div class="two" style="margin-bottom:30px"><button id="goW">العمال</button><button id="goS">الإعدادات</button></div>';
   app.innerHTML=h;
 
@@ -290,7 +289,6 @@ function renderDay(app){
   var g2=document.getElementById("goW2");if(g2)g2.onclick=function(){view="workers";render()};
   document.getElementById("goW").onclick=function(){view="workers";render();scrollTo(0,0)};
   document.getElementById("goF").onclick=function(){view="fuel";render();scrollTo(0,0)};
-  document.getElementById("goWk").onclick=function(){view="block";render();scrollTo(0,0)};
   document.getElementById("goM").onclick=function(){view="month";render();scrollTo(0,0)};
   document.getElementById("goS").onclick=function(){view="settings";render();scrollTo(0,0)};
   var adB=document.getElementById("advDay");if(adB)adB.onclick=function(){advDayModal(curDate)};
