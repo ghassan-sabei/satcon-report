@@ -33,6 +33,8 @@ import java.util.Map;
 
 public class MainActivity extends Activity {
     static final String HOST = "app.satcon.local";
+    static final boolean PORTAL = "com.satcon.portal".equals(BuildConfig.APPLICATION_ID);
+    boolean homeClear = false;
     static final String ORIGIN = "https://" + HOST + "/";
     static final String REMOTE = BuildConfig.REMOTE;
     static final String[] UPDATABLE = {"index.html"};
@@ -91,9 +93,24 @@ public class MainActivity extends Activity {
                 Uri u = r.getUrl();
                 if (HOST.equals(u.getHost())) return false;
                 // the management portal shows our web apps inside itself (for apps not installed on this phone)
-                if ("com.satcon.portal".equals(BuildConfig.APPLICATION_ID) && "ghassan-sabei.github.io".equals(u.getHost())) return false;
+                if (PORTAL && "ghassan-sabei.github.io".equals(u.getHost())) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
                 return true;
+            }
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                if (!PORTAL) return;
+                Uri u = Uri.parse(url);
+                if (HOST.equals(u.getHost())) {
+                    // back on the portal page: forget the app we came from, so Back now leaves the program
+                    if (homeClear) { homeClear = false; v.clearHistory(); }
+                } else if ("ghassan-sabei.github.io".equals(u.getHost())) {
+                    // inside one of our apps: show a small button that goes straight back to the portal
+                    v.evaluateJavascript("(function(){if(document.getElementById('__home'))return;" +
+                        "var b=document.createElement('button');b.id='__home';b.textContent='\uD83C\uDFE0';b.title='\u0627\u0644\u0625\u062F\u0627\u0631\u0629';" +
+                        "b.style.cssText='position:fixed;left:12px;bottom:12px;z-index:2147483647;width:48px;height:48px;border-radius:50%;border:0;background:#2b3a67;color:#fff;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,.35);opacity:.9';" +
+                        "b.onclick=function(e){e.stopPropagation();AndroidBridge.goHome()};document.body.appendChild(b)})()", null);
+                }
             }
         });
         if (b != null) web.restoreState(b); else web.loadUrl(ORIGIN + "index.html");
@@ -183,6 +200,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean isNative() { return true; }
         @JavascriptInterface public String appId() { return BuildConfig.APPLICATION_ID; }
         @JavascriptInterface public void checkUpdate() { MainActivity.this.checkUpdate(); }
+
+        /* used by the management portal: the home button inside an app returns to the portal page */
+        @JavascriptInterface public void goHome() {
+            runOnUiThread(() -> { homeClear = true; web.loadUrl(ORIGIN + "index.html"); });
+        }
 
         /* used by the management portal: open another of our apps if it is installed */
         @JavascriptInterface public boolean openApp(String pkg) {

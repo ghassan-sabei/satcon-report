@@ -63,10 +63,11 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp
 function toast(t){var e=document.getElementById('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){e.classList.remove('on')},2600)}
 function launch(a){
   if(phone){
+    // apps with a web version always open inside the portal, so Back or the 🏠 button returns here
+    if(a.url){window.location.href=a.url;return}
     var ok=false;try{ok=window.AndroidBridge.openApp(a.pkg)}catch(e){}
-    if(ok)return;
-    if(a.url){window.location.href=a.url;return}  // not installed: open the web version inside the portal (back button returns here)
-    toast('البرنامج مو منصّب على هذا الجوال');return;
+    if(!ok)toast('البرنامج مو منصّب على هذا الجوال');
+    return;
   }
   if(a.url)window.open(a.url,'_blank','noopener');
 }
