@@ -182,6 +182,17 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String appId() { return BuildConfig.APPLICATION_ID; }
         @JavascriptInterface public void checkUpdate() { MainActivity.this.checkUpdate(); }
 
+        /* used by the management portal: open another of our apps if it is installed */
+        @JavascriptInterface public boolean openApp(String pkg) {
+            try {
+                Intent i = getPackageManager().getLaunchIntentForPackage(pkg);
+                if (i == null) return false;
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
         @JavascriptInterface public void print(String title) {
             runOnUiThread(() -> {
                 PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);

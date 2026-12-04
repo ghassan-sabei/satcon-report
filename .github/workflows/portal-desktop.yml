@@ -1,0 +1,45 @@
+name: portal-desktop
+
+# Windows installer for the management portal. Runs only when the desktop wrapper itself changes
+# (or by hand); edits to the portal page reach the installed program without a new installer.
+on:
+  push:
+    branches: [main]
+    paths: ['portal/desktop/**', '.github/workflows/portal-desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install
+        working-directory: portal/desktop
+        run: npm install
+      - name: Build
+        working-directory: portal/desktop
+        run: npx electron-builder --win --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portal-windows
+          path: portal/desktop/dist/SatconAdmin-Setup.exe
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: portal-win-${{ github.run_number }}
+          name: SATCON Admin for Windows ${{ github.run_number }}
+          make_latest: false
+          files: portal/desktop/dist/SatconAdmin-Setup.exe
+      - name: Keep installer on a branch
+        shell: bash
+        run: |
+          mkdir -p /tmp/out && cp portal/desktop/dist/SatconAdmin-Setup.exe /tmp/out/
+          cd /tmp/out && git init -q && git checkout -q -b portal-win
+          git -c user.name=ci -c user.email=ci@local add -A && git -c user.name=ci -c user.email=ci@local commit -qm "build ${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" portal-win

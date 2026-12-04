@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['android/**', 'index.html', 'manifest.json', 'attendance/**', 'stock/**', 'dwg/**', '.github/workflows/apk.yml']
+    paths: ['android/**', 'index.html', 'manifest.json', 'attendance/**', 'stock/**', 'dwg/**', 'portal/**', '.github/workflows/apk.yml']
 permissions:
   contents: write
 jobs:
@@ -42,6 +42,7 @@ jobs:
           build com.satcon.attendance "دوام العمال" https://ghassan-sabei.github.io/satcon-report/attendance/ satcon_attend_v1 attendance attendance satcon-attendance.apk
           build com.satcon.sandoq "Cash Box" https://ghassan-sabei.github.io/satcon-report/sandoq/ satcon_sandoq_v1 sandoq sandoq satcon-sandoq.apk
           build com.satcon.stock "Stock" https://ghassan-sabei.github.io/satcon-report/stock/ satcon_stock_v1 stock stock satcon-stock.apk
+          build com.satcon.portal "الإدارة" https://ghassan-sabei.github.io/satcon-report/portal/ satcon_portal_v1 portal portal satcon-portal.apk
       - name: Publish APK release
         if: success()
         uses: softprops/action-gh-release@v2
@@ -54,6 +55,7 @@ jobs:
             satcon-attendance.apk
             satcon-sandoq.apk
             satcon-stock.apk
+            satcon-portal.apk
       - name: Save log to branch
         if: always()
         run: |

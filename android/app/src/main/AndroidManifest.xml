@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- lets the management portal see and open these apps (Android 11+) -->
+    <queries>
+        <package android:name="com.satcon.report" />
+        <package android:name="com.satcon.attendance" />
+        <package android:name="com.satcon.sandoq" />
+        <package android:name="com.satcon.stock" />
+        <package android:name="com.satcon.buildings" />
+        <package android:name="com.satcon.buildingworks" />
+        <package android:name="com.restaurantmeals.app" />
+        <package android:name="com.marketcashbox.app" />
+    </queries>
     <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher"
         android:allowBackup="true" android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
