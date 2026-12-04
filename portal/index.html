@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2b3a67">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>الإدارة - SATCON</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:#eef1f6;color:#1d2433}
+header{background:#2b3a67;color:#fff;padding:18px 16px 22px;text-align:center}
+header h1{margin:0;font-size:22px}
+header p{margin:6px 0 0;font-size:14px;opacity:.85}
+main{max-width:960px;margin:0 auto;padding:16px}
+h2{font-size:15px;color:#5a6478;margin:18px 4px 10px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+a.card{display:flex;align-items:center;gap:12px;background:#fff;border-radius:14px;padding:16px;text-decoration:none;color:inherit;box-shadow:0 1px 3px rgba(0,0,0,.08);border:1px solid transparent;transition:border-color .15s,transform .1s}
+a.card:hover{border-color:#2b3a67}
+a.card:active{transform:scale(.98)}
+.ic{flex:0 0 46px;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:24px}
+.t{font-size:16px;font-weight:700}
+.s{font-size:13px;color:#6b7385;margin-top:3px}
+.off{display:flex;align-items:center;gap:12px;background:#f7f8fb;border:1px dashed #c8cfdb;border-radius:14px;padding:16px;color:#7a8396}
+.off .ic{filter:grayscale(1);opacity:.6}
+footer{text-align:center;font-size:12px;color:#8a92a3;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1>SATCON · الإدارة</h1>
+  <p>كل البرامج من مكان واحد</p>
+</header>
+<main>
+  <h2>الحفر (الركائز)</h2>
+  <div class="grid">
+    <a class="card" href="../index.html" target="_blank" rel="noopener">
+      <div class="ic" style="background:#e3e8f5">📋</div>
+      <div><div class="t">التقرير اليومي</div><div class="s">حفر وصب الركائز</div></div>
+    </a>
+    <a class="card" href="../attendance/index.html" target="_blank" rel="noopener">
+      <div class="ic" style="background:#e2f1ea">👷</div>
+      <div><div class="t">دوام العمال</div><div class="s">الدوام، المكائن، المازوت، ربح البلوك</div></div>
+    </a>
+  </div>
+
+  <h2>البنايات</h2>
+  <div class="grid">
+    <a class="card" href="https://ghassan-sabei.github.io/duration-of-buildings/" target="_blank" rel="noopener">
+      <div class="ic" style="background:#fdeedd">🕒</div>
+      <div><div class="t">دوام عمال البنايات</div><div class="s">العمال والمقاولين والوجبات</div></div>
+    </a>
+    <a class="card" href="https://ghassan-sabei.github.io/building-works/" target="_blank" rel="noopener">
+      <div class="ic" style="background:#e6f0fb">🏢</div>
+      <div><div class="t">كشف أعمال البنايات</div><div class="s">نسبة الإنجاز لكل بناية</div></div>
+    </a>
+  </div>
+
+  <h2>المالية والمخزن</h2>
+  <div class="grid">
+    <a class="card" href="../sandoq/index.html" target="_blank" rel="noopener">
+      <div class="ic" style="background:#f3ecfb">💵</div>
+      <div><div class="t">الصندوق</div><div class="s">الفواتير والمصاريف والسلف</div></div>
+    </a>
+    <a class="card" href="../stock/index.html" target="_blank" rel="noopener">
+      <div class="ic" style="background:#dff1ee">📦</div>
+      <div><div class="t">المخزن</div><div class="s">داخل وخارج المواد</div></div>
+    </a>
+  </div>
+
+  <h2>على الجوال فقط (بدون سيرفر)</h2>
+  <div class="grid">
+    <div class="off">
+      <div class="ic" style="background:#eee">🍽️</div>
+      <div><div class="t">طلبية المطعم</div><div class="s">بياناتها على جوال واحد</div></div>
+    </div>
+    <div class="off">
+      <div class="ic" style="background:#eee">🛒</div>
+      <div><div class="t">صندوق المشتريات</div><div class="s">بياناته على جوال المشتري</div></div>
+    </div>
+  </div>
+</main>
+<footer>SATCON</footer>
+</body>
+</html>
