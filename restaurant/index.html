@@ -13,9 +13,19 @@
 /* Web version of طلبية المطعم (used by the management portal and the browser).
    The app itself lives in the restaurant-meals repo; this page always runs its newest copy,
    so nothing here needs changing when the app is updated. */
+/* inside the management portal the page is replaced above, so the portal's 🏠 button is added again here
+   (top-left, clear of the app's bottom bar) */
+function homeBtn(){
+  if(!(window.AndroidBridge&&window.AndroidBridge.goHome))return;
+  var add=function(){if(document.getElementById('__home')||!document.body)return;
+    var b=document.createElement('button');b.id='__home';b.textContent='\uD83C\uDFE0';b.title='الإدارة';
+    b.style.cssText='position:fixed;left:8px;top:6px;z-index:2147483647;width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.92);font-size:19px;box-shadow:0 1px 5px rgba(0,0,0,.3)';
+    b.onclick=function(e){e.stopPropagation();window.AndroidBridge.goHome()};document.body.appendChild(b)};
+  add();setTimeout(add,500);setTimeout(add,2000);
+}
 fetch('https://raw.githubusercontent.com/ghassan-sabei/restaurant-meals/main/www/app.html?t='+Date.now(),{cache:'no-store'})
   .then(function(r){if(!r.ok)throw 0;return r.text()})
-  .then(function(h){document.open();document.write(h);document.close()})
+  .then(function(h){document.open();document.write(h);document.close();homeBtn()})
   .catch(function(){document.body.textContent='تعذر تحميل البرنامج، تأكد من الإنترنت'});
 </script>
 </body>
