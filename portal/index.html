@@ -49,7 +49,8 @@ var RIG='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="40" 
 var GROUPS=[
   {title:'الحفر (الركائز)',apps:[
     {name:'التقرير اليومي',sub:'حفر وصب الركائز',icon:'📋',bg:'#e3e8f5',url:BASE+'satcon-report/',pkg:'com.satcon.report'},
-    {name:'دوام العمال',sub:'الدوام، المكائن، المازوت',icon:'👷',bg:'#e2f1ea',url:BASE+'satcon-report/attendance/',pkg:'com.satcon.attendance'}]},
+    {name:'دوام العمال',sub:'الدوام، المكائن، المازوت',icon:'👷',bg:'#e2f1ea',url:BASE+'satcon-report/attendance/',pkg:'com.satcon.attendance'},
+    {name:'صندوق الحفر',sub:'الوارد والصادر والسلف',icon:RIG,bg:'#e7edf4',url:BASE+'satcon-report/drilling/',pkg:'com.drillingcashbox.app'}]},
   {title:'البنايات',apps:[
     {name:'دوام عمال البنايات',sub:'العمال والمقاولين والخصم',icon:'🕒',bg:'#fdeedd',url:BASE+'duration-of-buildings/',pkg:'com.satcon.buildings'},
     {name:'كشف أعمال البنايات',sub:'نسبة الإنجاز لكل بناية',icon:'🏢',bg:'#e6f0fb',url:BASE+'building-works/',pkg:'com.satcon.buildingworks'}]},
@@ -60,7 +61,7 @@ var GROUPS=[
     {name:'طلبية المطعم',sub:'وجبات المقاولين والموظفين',icon:'🍽️',bg:'#fbe7dc',url:BASE+'satcon-report/restaurant/',pkg:'com.restaurantmeals.app'},]},
   {title:'على الجوال فقط (بدون سيرفر)',apps:[
     {name:'صندوق المشتريات',sub:'تنفتح إذا البرنامج منصّب على هذا الجوال',icon:'🛒',bg:'#fdf3d6',pkg:'com.marketcashbox.app'},
-    {name:'صندوق الحفر',sub:'تنفتح إذا البرنامج منصّب على هذا الجوال',icon:RIG,bg:'#e7edf4',pkg:'com.drillingcashbox.app'}]}
+    ]}
 ];
 var phone=!!(window.AndroidBridge&&window.AndroidBridge.openApp);
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
