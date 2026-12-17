@@ -448,7 +448,12 @@ function fmtAmt(n,cur){
 function normRcpt(s){return normDigits(s).trim().replace(/\s+/g," ")}
 /* ids are text and unique across devices (a phone and a laptop never pick the same one) */
 function newId(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
-function byOrder(a,b){if(a.date!==b.date)return a.date<b.date?-1:1;var x=a.at||0,y=b.at||0;if(x!==y)return x-y;var i=+a.id,j=+b.id;if(!isNaN(i)&&!isNaN(j))return i-j;return String(a.id)<String(b.id)?-1:1}
+/* order: receipt date (ISO yyyy-mm-dd, so text order = date order), then receipt number within the same day
+   (natural: 479 < 483 < 487A < 489 < 489A; no receipt number comes first), then entry time.
+   Screens show this newest first (reversed); printed statements read oldest first. */
+var RCMP=(window.Intl&&Intl.Collator)?new Intl.Collator("en",{numeric:true,sensitivity:"base"}):null;
+function byRcpt(a,b){a=normRcpt(a);b=normRcpt(b);if(a===b)return 0;if(!a)return-1;if(!b)return 1;var r=RCMP?RCMP.compare(a,b):(a<b?-1:1);return r||(a<b?-1:1)}
+function byOrder(a,b){if(a.date!==b.date)return a.date<b.date?-1:1;var r=byRcpt(a.rcpt,b.rcpt);if(r)return r;var x=a.at||0,y=b.at||0;if(x!==y)return x-y;var i=+a.id,j=+b.id;if(!isNaN(i)&&!isNaN(j))return i-j;return String(a.id)<String(b.id)?-1:1}
 function sorted(){return S.tx.slice().sort(byOrder)}
 function txById(id){id=String(id);for(var i=0;i<S.tx.length;i++)if(S.tx[i].id===id)return S.tx[i];return null}
 function sign(t){return t.type==="in"?t.amount:-t.amount}
@@ -466,7 +471,7 @@ function bldSummary(from,to){var m={},keys=bldList().concat([GEN]);keys.forEach(
   return keys.filter(function(k){return k!==GEN||m[k].n}).map(function(k){return{b:k,n:m[k].n,IQD:m[k].IQD,USD:m[k].USD}})}
 function txDesc(tx){return tx.type==="adv"?t("Advance")+" - "+(tx.worker||"")+(tx.desc?" - "+tx.desc:""):(tx.type==="out"&&tx.bld?bldLabel(tx.bld)+(tx.desc?" - ":""):"")+(tx.desc||"")}
 function workers(){var m={};S.tx.forEach(function(t){if(t.type!=="adv"||!t.worker)return;var w=m[t.worker]||(m[t.worker]={name:t.worker,n:0,IQD:0,USD:0,last:""});w.n++;w[t.cur]=r2(w[t.cur]+t.amount);if(t.date>w.last)w.last=t.date});
-  return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return a.name.localeCompare(b.name,LANG)})}
+  return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){if(a.last!==b.last)return a.last<b.last?1:-1;return a.name.localeCompare(b.name,LANG)})}
 
 /* balance = opening + every in - every out, worked out from the movements each time */
 function balances(beforeDate){
@@ -579,7 +584,7 @@ function curTotals(list){var s={IQD:0,USD:0};list.forEach(function(t){s[t.cur]=r
 function totLine(s){var a=[];if(s.IQD)a.push(fmtAmt(s.IQD,"IQD")+' IQD');if(s.USD)a.push(fmtAmt(s.USD,"USD")+' USD');return a.length?a.join(' · '):'0'}
 function dayView(){
   if(!DAY)DAY=today();
-  var d=DAY,list=sorted().filter(function(t){return t.date===d}),ins=list.filter(function(t){return t.type==="in"}),outs=list.filter(function(t){return t.type==="out"}),advs=list.filter(function(t){return t.type==="adv"});
+  var d=DAY,list=sorted().reverse().filter(function(t){return t.date===d}),ins=list.filter(function(t){return t.type==="in"}),outs=list.filter(function(t){return t.type==="out"}),advs=list.filter(function(t){return t.type==="adv"});
   var start=balances(d),end=balances(addDays(d,1)),prev=null,next=null;
   S.tx.forEach(function(t){if(t.date<d&&(!prev||t.date>prev))prev=t.date;if(t.date>d&&(!next||t.date<next))next=t.date});
   var wd=WD[LANG][new Date(+d.slice(0,4),+d.slice(5,7)-1,+d.slice(8,10)).getDay()];
